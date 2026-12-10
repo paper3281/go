@@ -1,0 +1,30 @@
+name: Go SDK
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Format
+        run: test -z "$(gofmt -l .)"
+      - name: Vet
+        run: go vet ./...
+      - name: Test with race detector
+        run: go test -race ./...
+      - name: Verify short import in an external project
+        run: |
+          project="$(mktemp -d)"
+          cd "$project"
+          go mod init example.com/paper3281-check
+          printf 'package main\nimport p "paper3281"\nfunc main() { _ = p.Print("hello") }\n' > main.go
+          cd "$GITHUB_WORKSPACE"
+          go run tools/setup_go_short_import.go --project "$project"
+          cd "$project"
+          GOPROXY=off go build ./...
